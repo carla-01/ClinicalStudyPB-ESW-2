@@ -13,6 +13,10 @@ continua: "MER-v2.md"
 # ClinicalStudyPB: MER/DER da Release 2 (RF12 a RF20)
 
 > [!NOTE]
+> **Atualização**
+> O modelo da manutenção (RF23 a RF31: equipe do estudo, duração e histórico de horário das visitas, versões de atividade, correção de resultados e lista de espera) está em [MER-v5](MER-v5.md).
+
+> [!NOTE]
 > Continua o [MER-v2](MER-v2.md) (RF05 a RF11). Cobre a Release 2: conta do participante, agendamento e status das visitas, resultados fictícios, histórico, retirada, o app do participante (Sprint 3) e os pedidos de reagendamento e de retirada feitos pelo app (Sprint 4). Mude este documento antes de criar uma migração diferente.
 
 > [!WARNING]
