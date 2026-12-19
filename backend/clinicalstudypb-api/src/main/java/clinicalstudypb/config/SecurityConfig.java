@@ -52,6 +52,11 @@ public class SecurityConfig {
 				.requestMatchers("/participantes/me", "/participantes/me/**").hasRole(PARTICIPANTE)
 				// RF01: usuários e perfis, somente administrador
 				.requestMatchers("/usuarios", "/usuarios/**", "/perfis").hasRole(ADMINISTRADOR)
+				// RF31: gerenciamento administrativo dos vínculos por estudo.
+.requestMatchers(
+        "/estudos/*/membros",
+        "/estudos/*/membros/**"
+).hasRole(ADMINISTRADOR)
 				// RF08: candidatos de um estudo, somente coordenador. Fica antes das regras de /estudos/**,
 				// porque a primeira regra que combina com a rota é a que vale.
 				.requestMatchers("/estudos/*/candidatos", "/estudos/*/candidatos/**").hasRole(COORDENADOR)
