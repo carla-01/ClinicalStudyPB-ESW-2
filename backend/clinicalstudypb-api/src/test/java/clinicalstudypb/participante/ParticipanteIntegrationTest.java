@@ -1,9 +1,5 @@
 package clinicalstudypb.participante;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -19,6 +15,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.TokenService;
 import clinicalstudypb.usuario.Perfil;
@@ -90,6 +89,7 @@ class ParticipanteIntegrationTest {
 			jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 			jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 			jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+			jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 			jdbc.update("delete from estudo where id = ?", estudoId);
 		}
 		for (Usuario usuario : new Usuario[] { pesquisadora, coordenador, ana, bruno, semEstudos }) {
@@ -170,15 +170,28 @@ class ParticipanteIntegrationTest {
 
 	// ---- Acesso
 
-	@Test
-	void somenteParticipanteAcessaESemTokenRecebe401() throws Exception {
-		mvc.perform(como(coordenador, get("/participantes/me/estudos")))
-				.andExpect(status().isForbidden());
-		mvc.perform(como(pesquisadora, get("/participantes/me/visitas")))
-				.andExpect(status().isForbidden());
-		mvc.perform(get("/participantes/me/estudos"))
-				.andExpect(status().isUnauthorized());
-	}
+@Test
+void qualquerPerfilAutenticadoAcessaESemTokenRecebe401()
+        throws Exception {
+
+    mvc.perform(como(
+            coordenador,
+            get("/participantes/me/estudos")
+    ))
+            .andExpect(status().isOk());
+
+    mvc.perform(como(
+            pesquisadora,
+            get("/participantes/me/visitas")
+    ))
+            .andExpect(status().isOk());
+
+    mvc.perform(get("/participantes/me/estudos"))
+            .andExpect(status().isUnauthorized());
+
+    mvc.perform(get("/participantes/me/visitas"))
+            .andExpect(status().isUnauthorized());
+}
 
 	// ---- Apoio
 

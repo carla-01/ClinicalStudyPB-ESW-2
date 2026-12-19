@@ -33,6 +33,10 @@ import clinicalstudypb.config.erro.RespostaSemPermissao;
 		RespostaSemPermissao.class })
 class ConsentimentoControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	@Autowired
 	private MockMvc mvc;
 

@@ -76,6 +76,7 @@ class CriterioIntegrationTest {
 	void limparDados() {
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from criterio where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?)", pesquisadora.getId(), coordenador.getId(),
 				administrador.getId());

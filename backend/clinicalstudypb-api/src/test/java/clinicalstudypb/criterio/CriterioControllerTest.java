@@ -43,6 +43,10 @@ import clinicalstudypb.criterio.dto.CriterioRequest;
 @WithMockUser(roles = "PESQUISADOR")
 class CriterioControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	// Carrega as respostas 401/403 do pacote de erros, sejam quais forem as existentes
 	@TestConfiguration
 	@ComponentScan(basePackages = "clinicalstudypb.config.erro", useDefaultFilters = false,

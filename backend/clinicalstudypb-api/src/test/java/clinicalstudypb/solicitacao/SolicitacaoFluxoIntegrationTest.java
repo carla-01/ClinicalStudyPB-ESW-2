@@ -1,16 +1,11 @@
 package clinicalstudypb.solicitacao;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +17,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -99,6 +98,7 @@ class SolicitacaoFluxoIntegrationTest {
 		jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				paula.getId(), outraConta.getId());
@@ -238,24 +238,48 @@ class SolicitacaoFluxoIntegrationTest {
 				.andExpect(jsonPath("$.length()").value(0));
 	}
 
-	@Test
-	void perfisSemPermissaoRecebem403() throws Exception {
-		Long pedido = idDe(pedirRetirada(paula, "Mudança de cidade"));
+@Test
+void validaPermissoesDaEquipeEPropriedadeDaParticipacao()
+        throws Exception {
 
-		// Pesquisador não lista nem decide; participante não decide; equipe não usa as rotas do app
-		mvc.perform(como(pesquisadora, get("/estudos/" + estudoId + "/solicitacoes")))
-				.andExpect(status().isForbidden());
-		mvc.perform(como(pesquisadora, post("/solicitacoes/" + pedido + "/aprovacao")))
-				.andExpect(status().isForbidden());
-		mvc.perform(como(paula, post("/solicitacoes/" + pedido + "/aprovacao")))
-				.andExpect(status().isForbidden());
-		mvc.perform(como(coordenador, post("/participantes/me/estudos/" + estudoId + "/retirada")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"motivo\": \"Teste\"}")))
-				.andExpect(status().isForbidden());
+    Long pedido = idDe(
+            pedirRetirada(paula, "Mudança de cidade")
+    );
 
-		assertThat(statusDoParticipante()).isEqualTo("INCLUIDO");
-	}
+    // Pesquisador não pode listar solicitações.
+    mvc.perform(como(
+            pesquisadora,
+            get("/estudos/" + estudoId + "/solicitacoes")
+    ))
+            .andExpect(status().isForbidden());
+
+    // Pesquisador não pode aprovar solicitações.
+    mvc.perform(como(
+            pesquisadora,
+            post("/solicitacoes/" + pedido + "/aprovacao")
+    ))
+            .andExpect(status().isForbidden());
+
+    // Participante não pode aprovar solicitações.
+    mvc.perform(como(
+            paula,
+            post("/solicitacoes/" + pedido + "/aprovacao")
+    ))
+            .andExpect(status().isForbidden());
+
+    // RF31: coordenador pode utilizar as rotas do app,
+    // mas não pode solicitar retirada sem participação própria.
+    mvc.perform(como(
+            coordenador,
+            post("/participantes/me/estudos/" + estudoId + "/retirada")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"motivo\": \"Teste\"}")
+    ))
+            .andExpect(status().isNotFound());
+
+    assertThat(statusDoParticipante())
+            .isEqualTo("INCLUIDO");
+}
 
 	private ResultActions pedirReagendamento(Usuario conta, LocalDate data, String motivo) throws Exception {
 		return mvc.perform(como(conta, post("/participantes/me/visitas/" + visitaId + "/reagendamento")

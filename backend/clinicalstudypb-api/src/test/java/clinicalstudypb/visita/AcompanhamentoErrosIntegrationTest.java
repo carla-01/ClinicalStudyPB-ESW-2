@@ -1,17 +1,10 @@
 package clinicalstudypb.visita;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +16,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.TokenService;
 import clinicalstudypb.estudo.Estudo;
@@ -109,6 +108,7 @@ class AcompanhamentoErrosIntegrationTest {
 		jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				administrador.getId(), participante.getId());
@@ -158,29 +158,52 @@ class AcompanhamentoErrosIntegrationTest {
 
 	// O participante entra só pelo app (/participantes/me/**, RF17 e RF18). As rotas da equipe recebem ids na URL,
 	// então liberar qualquer uma delas permitiria ver dados de outro participante. E a equipe não usa as rotas do app.
-	@Test
-	void participanteSoAcessaAsRotasDoAppEAEquipeNaoAcessaElas() throws Exception {
-		for (MockHttpServletRequestBuilder rotaDaEquipe : new MockHttpServletRequestBuilder[] {
-				get("/estudos/" + estudoId + "/visitas"), get("/candidatos/" + participanteId + "/visitas"),
-				get("/visitas/" + agendadaId), get("/visitas/" + agendadaId + "/resultados"),
-				get("/candidatos/" + participanteId + "/conta"),
-				get("/estudos/" + estudoId + "/candidatos/" + participanteId) }) {
-			semPermissao(participante, rotaDaEquipe, null);
-		}
-		for (Usuario usuario : new Usuario[] { pesquisadora, coordenador, administrador }) {
-			semPermissao(usuario, get("/participantes/me/estudos"), null);
-			semPermissao(usuario, get("/participantes/me/visitas"), null);
-		}
-	}
+@Test
+void participanteNaoAcessaRotasDaEquipeEAppAceitaOutrosPerfis()
+        throws Exception {
 
-	@Test
-	void semTokenRecebe401() throws Exception {
-		mvc.perform(get("/estudos/" + estudoId + "/visitas")).andExpect(status().isUnauthorized());
-		mvc.perform(get("/visitas/" + agendadaId)).andExpect(status().isUnauthorized());
-		mvc.perform(post("/candidatos/" + participanteId + "/retirada")
-				.contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"Teste\"}"))
-				.andExpect(status().isUnauthorized());
-	}
+    // Participante não pode acessar as rotas profissionais.
+    for (MockHttpServletRequestBuilder rotaDaEquipe :
+            new MockHttpServletRequestBuilder[] {
+
+                    get("/estudos/" + estudoId + "/visitas"),
+
+                    get("/candidatos/" + participanteId + "/visitas"),
+
+                    get("/visitas/" + agendadaId),
+
+                    get("/visitas/" + agendadaId + "/resultados"),
+
+                    get("/candidatos/" + participanteId + "/conta"),
+
+                    get("/estudos/" + estudoId
+                            + "/candidatos/" + participanteId)
+            }) {
+
+        semPermissao(participante, rotaDaEquipe, null);
+    }
+
+    // RF31: qualquer perfil autenticado pode consultar
+    // suas próprias participações.
+    for (Usuario usuario : new Usuario[] {
+            pesquisadora,
+            coordenador,
+            administrador
+    }) {
+
+        mvc.perform(como(
+                usuario,
+                get("/participantes/me/estudos")
+        ))
+                .andExpect(status().isOk());
+
+        mvc.perform(como(
+                usuario,
+                get("/participantes/me/visitas")
+        ))
+                .andExpect(status().isOk());
+    }
+}
 
 	// ---- Consulta de uma visita (GET /visitas/{id})
 

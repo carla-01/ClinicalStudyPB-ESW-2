@@ -222,4 +222,38 @@ public class MembroEstudoService {
             );
         }
     }
+
+
+
+    // RF31: garante o vínculo ativo do responsável pelo estudo.
+    @Transactional
+    public void garantirVinculoResponsavel(Estudo estudo) {
+
+        Usuario responsavel = estudo.getResponsavel();
+
+        validarUsuario(
+                responsavel,
+                PapelMembroEstudo.PESQUISADOR
+        );
+
+        MembroEstudo membro = membroRepository
+                .findByUsuarioIdAndEstudoIdAndPapel(
+                        responsavel.getId(),
+                        estudo.getId(),
+                        PapelMembroEstudo.PESQUISADOR
+                )
+                .orElseGet(() ->
+                        new MembroEstudo(
+                                responsavel,
+                                estudo,
+                                PapelMembroEstudo.PESQUISADOR
+                        )
+                );
+
+        membro.reativar();
+
+        membroRepository.save(membro);
+    }
+
+
 }

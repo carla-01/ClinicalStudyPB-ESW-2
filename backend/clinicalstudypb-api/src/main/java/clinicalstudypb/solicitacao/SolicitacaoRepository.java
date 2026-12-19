@@ -36,4 +36,12 @@ public interface SolicitacaoRepository extends JpaRepository<Solicitacao, Long> 
 	// RF21 (T-123): pedidos do estudo aguardando decisão, para o painel
 	long countByParticipanteEstudoIdAndStatus(Long estudoId, StatusSolicitacao status);
 
+// RF31: identifica o estudo ao qual pertence a solicitação.
+@Query("""
+        select s.participante.estudo.id
+        from Solicitacao s
+        where s.id = :id
+        """)
+Optional<Long> buscarEstudoId(@Param("id") Long id);
+
 }

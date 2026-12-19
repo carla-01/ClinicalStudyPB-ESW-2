@@ -82,6 +82,7 @@ class VisitaPrevistaIntegrationTest {
 	@AfterEach
 	void limparDados() {
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		usuariosCriados.forEach(id -> jdbc.update("delete from usuario where id = ?", id));
 	}

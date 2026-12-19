@@ -42,6 +42,10 @@ import clinicalstudypb.visita.dto.VisitaResponse;
 		RespostaSemPermissao.class })
 class HistoricoControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	@Autowired
 	private MockMvc mvc;
 

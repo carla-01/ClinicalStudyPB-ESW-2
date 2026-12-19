@@ -32,6 +32,10 @@ import org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration;
 		RespostaNaoAutenticado.class, RespostaSemPermissao.class })
 class OpenApiIntegrationTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	@Autowired
 	private MockMvc mvc;
 

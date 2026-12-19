@@ -84,6 +84,7 @@ class RetiradaIntegrationTest {
 		jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				conta.getId());

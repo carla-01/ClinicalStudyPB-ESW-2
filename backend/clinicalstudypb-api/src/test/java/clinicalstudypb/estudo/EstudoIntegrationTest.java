@@ -68,6 +68,7 @@ class EstudoIntegrationTest {
 	// Apaga só o que o teste criou: o banco é compartilhado com os outros testes de integração
 	@AfterEach
 	void limparDados() {
+		jdbc.update("delete from membro_estudo where estudo_id in (select id from estudo where responsavel_id = ?)", pesquisadora.getId());
 		jdbc.update("delete from estudo where responsavel_id = ?", pesquisadora.getId());
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", pesquisadora.getId(), coordenador.getId(),
 				administrador.getId(), participante.getId());

@@ -58,6 +58,7 @@ class EstadoEstudoIntegrationTest {
 
 	@AfterEach
 	void limparDados() {
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id = ?", pesquisadora.getId());
 	}

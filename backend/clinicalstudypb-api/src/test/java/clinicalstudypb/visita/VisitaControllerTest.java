@@ -45,6 +45,10 @@ import clinicalstudypb.visita.dto.VisitaStatusRequest;
 		RespostaSemPermissao.class })
 class VisitaControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	private static final LocalDateTime DATA = LocalDateTime.of(2026, 12, 1, 9, 0);
 
 	@Autowired

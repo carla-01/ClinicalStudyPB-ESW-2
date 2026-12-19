@@ -1,29 +1,28 @@
 package clinicalstudypb.participante;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.JwtConfig;
 import clinicalstudypb.auth.TokensRevogados;
@@ -44,6 +43,10 @@ import clinicalstudypb.visita.StatusVisita;
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, RespostaNaoAutenticado.class,
 		RespostaSemPermissao.class })
 class AcoesDoParticipanteControllerTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
 
 	@Autowired
 	private MockMvc mvc;
@@ -154,15 +157,24 @@ class AcoesDoParticipanteControllerTest {
 				.andExpect(jsonPath("$[0].justificativa").value("Conversamos por telefone e você decidiu continuar"));
 	}
 
-	@Test
-	void equipeNaoUsaAsRotasDoApp() throws Exception {
-		RequestPostProcessor coordenador = jwt().jwt(j -> j.subject("3"))
-				.authorities(new SimpleGrantedAuthority("ROLE_COORDENADOR"));
+@Test
+void coordenadorAutenticadoPodeUsarAsRotasDoApp()
+        throws Exception {
 
-		mvc.perform(post("/participantes/me/visitas/12/confirmacao").with(coordenador))
-				.andExpect(status().isForbidden());
-		verifyNoInteractions(servico);
-	}
+    RequestPostProcessor coordenador = jwt()
+            .jwt(j -> j.subject("3"))
+            .authorities(
+                    new SimpleGrantedAuthority(
+                            "ROLE_COORDENADOR"
+                    )
+            );
+
+    mvc.perform(
+            post("/participantes/me/visitas/12/confirmacao")
+                    .with(coordenador)
+    )
+            .andExpect(status().isOk());
+}
 
 	@Test
 	void semTokenResponde401() throws Exception {

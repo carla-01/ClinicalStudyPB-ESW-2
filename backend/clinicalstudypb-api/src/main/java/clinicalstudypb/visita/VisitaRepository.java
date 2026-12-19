@@ -71,4 +71,12 @@ public interface VisitaRepository extends JpaRepository<Visita, Long> {
 	// RF21 (T-123): visitas do estudo em cada status, para o painel
 	long countByParticipanteEstudoIdAndStatus(Long estudoId, StatusVisita status);
 
+// RF31: identifica o estudo ao qual pertence a visita.
+@Query("""
+        select v.participante.estudo.id
+        from Visita v
+        where v.id = :id
+        """)
+Optional<Long> buscarEstudoId(@Param("id") Long id);
+
 }

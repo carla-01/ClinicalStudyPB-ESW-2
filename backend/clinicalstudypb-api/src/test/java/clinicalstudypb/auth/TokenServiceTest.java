@@ -1,12 +1,15 @@
 package clinicalstudypb.auth;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,14 +21,35 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
+import clinicalstudypb.usuario.UsuarioRepository;
 
 class TokenServiceTest {
 
 	private static final String SEGREDO = "segredo-de-teste-com-mais-de-32-caracteres";
 
-	private final JwtConfig config = new JwtConfig(SEGREDO);
-	private final TokensRevogados revogados = new TokensRevogados();
-	private final JwtDecoder decoder = config.jwtDecoder(revogados);
+private final JwtConfig config = new JwtConfig(SEGREDO);
+
+private final TokensRevogados revogados = new TokensRevogados();
+
+private final UsuarioRepository usuarios =
+        mock(UsuarioRepository.class);
+
+private final JwtDecoder decoder =
+        config.jwtDecoder(revogados, usuarios);
+
+@BeforeEach
+void configurar() {
+
+    when(usuarios.findById(1L))
+            .thenReturn(
+                    Optional.of(usuario(1L, Perfil.PESQUISADOR))
+            );
+
+    when(usuarios.findById(5L))
+            .thenReturn(
+                    Optional.of(usuario(5L, Perfil.COORDENADOR))
+            );
+}
 
 	@Test
 	void tokenGeradoTemOIdDoUsuarioEOPerfil() {
@@ -89,5 +113,70 @@ class TokenServiceTest {
 		ReflectionTestUtils.setField(usuario, "id", id);
 		return usuario;
 	}
+
+
+@Test
+void tokenDeUsuarioInativoERecusado() {
+
+    Usuario usuario = usuario(5L, Perfil.COORDENADOR);
+
+    TokenService servico = new TokenService(
+            config.jwtEncoder(),
+            Duration.ofHours(8)
+    );
+
+    String token = servico.gerar(usuario).valor();
+
+    usuario.definirAtivo(false);
+
+    when(usuarios.findById(5L))
+            .thenReturn(Optional.of(usuario));
+
+    assertThatThrownBy(() -> decoder.decode(token))
+            .isInstanceOf(JwtValidationException.class)
+            .hasMessageContaining("Conta inativa ou sessão inválida");
+}
+
+@Test
+void tokenComPerfilDesatualizadoERecusado() {
+
+    TokenService servico = new TokenService(
+            config.jwtEncoder(),
+            Duration.ofHours(8)
+    );
+
+    String token = servico
+            .gerar(usuario(5L, Perfil.COORDENADOR))
+            .valor();
+
+    when(usuarios.findById(5L))
+            .thenReturn(
+                    Optional.of(usuario(5L, Perfil.PESQUISADOR))
+            );
+
+    assertThatThrownBy(() -> decoder.decode(token))
+            .isInstanceOf(JwtValidationException.class)
+            .hasMessageContaining("Conta inativa ou sessão inválida");
+}
+
+@Test
+void tokenDeUsuarioInexistenteERecusado() {
+
+    TokenService servico = new TokenService(
+            config.jwtEncoder(),
+            Duration.ofHours(8)
+    );
+
+    String token = servico
+            .gerar(usuario(5L, Perfil.COORDENADOR))
+            .valor();
+
+    when(usuarios.findById(5L))
+            .thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> decoder.decode(token))
+            .isInstanceOf(JwtValidationException.class);
+}
+
 
 }

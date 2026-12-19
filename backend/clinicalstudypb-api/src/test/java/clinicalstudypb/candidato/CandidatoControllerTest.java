@@ -41,6 +41,10 @@ import clinicalstudypb.estudo.EstadoEstudo;
 @WithMockUser(roles = "COORDENADOR")
 class CandidatoControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	private static final String CORPO_VALIDO = """
 			{"nome": "João Silva", "email": "joao@teste.com", "telefone": "(83) 99999-0000",
 			 "dataNascimento": "1990-05-20"}

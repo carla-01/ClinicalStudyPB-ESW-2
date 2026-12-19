@@ -42,6 +42,10 @@ import clinicalstudypb.criterio.TipoCriterio;
 		RespostaSemPermissao.class })
 class AvaliacaoControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	private static final String CORPO_VALIDO = """
 			{"respostas": [
 			  {"criterioId": 11, "atende": true, "observacao": "Tem 40 anos"},

@@ -49,7 +49,12 @@ public class SecurityConfig {
 				// Autenticação: qualquer perfil logado
 				.requestMatchers("/auth/**").authenticated()
 				// RF17/RF18: app do participante. Os dados vêm sempre do usuário do token, nunca de um id na URL.
-				.requestMatchers("/participantes/me", "/participantes/me/**").hasRole(PARTICIPANTE)
+// RF31: qualquer conta autenticada pode acessar suas próprias participações.
+// A propriedade dos dados é validada pelos serviços do participante.
+.requestMatchers(
+        "/participantes/me",
+        "/participantes/me/**"
+).authenticated()
 				// RF01: usuários e perfis, somente administrador
 				.requestMatchers("/usuarios", "/usuarios/**", "/perfis").hasRole(ADMINISTRADOR)
 				// RF31: gerenciamento administrativo dos vínculos por estudo.

@@ -56,4 +56,13 @@ public interface CandidatoRepository extends JpaRepository<Candidato, Long> {
 	Optional<Candidato> buscarParticipacaoParaAtualizar(@Param("estudoId") Long estudoId,
 			@Param("usuarioId") Long usuarioId);
 
+
+			// RF31: identifica o estudo ao qual pertence o candidato.
+@Query("""
+        select c.estudo.id
+        from Candidato c
+        where c.id = :id
+        """)
+Optional<Long> buscarEstudoId(@Param("id") Long id);
+
 }

@@ -102,6 +102,7 @@ class RecrutamentoIntegrationTest {
 				"select usuario_id from candidato where estudo_id = ? and usuario_id is not null", Long.class, estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from criterio where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?)", coordenador.getId(), pesquisadora.getId());
 		contas.forEach(id -> jdbc.update(

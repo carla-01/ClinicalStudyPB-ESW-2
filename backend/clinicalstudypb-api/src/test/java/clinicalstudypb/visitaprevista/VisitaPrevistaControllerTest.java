@@ -41,6 +41,10 @@ import clinicalstudypb.visitaprevista.dto.VisitaPrevistaRequest;
 @WithMockUser(roles = "PESQUISADOR")
 class VisitaPrevistaControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	@TestConfiguration
 	@ComponentScan(basePackages = "clinicalstudypb.config.erro", useDefaultFilters = false,
 			includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,

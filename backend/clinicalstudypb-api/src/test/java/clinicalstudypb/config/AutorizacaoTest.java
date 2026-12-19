@@ -1,5 +1,7 @@
 package clinicalstudypb.config;
 
+import java.util.Optional;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,6 +53,10 @@ import clinicalstudypb.usuario.UsuarioService;
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, TokenService.class,
 		RespostaNaoAutenticado.class, RespostaSemPermissao.class })
 class AutorizacaoTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
 
 	@Autowired
 	private MockMvc mvc;
@@ -280,9 +286,15 @@ class AutorizacaoTest {
 				.andExpect(status().isForbidden());
 	}
 
-	private String tokenDe(Perfil perfil) {
-		return tokens.gerar(usuario(1L, perfil)).valor();
-	}
+private String tokenDe(Perfil perfil) {
+
+    Usuario usuario = usuario(1L, perfil);
+
+    when(usuariosRf31.findById(usuario.getId()))
+            .thenReturn(Optional.of(usuario));
+
+    return tokens.gerar(usuario).valor();
+}
 
 	private static MockHttpServletRequestBuilder comToken(MockHttpServletRequestBuilder requisicao, String token) {
 		return requisicao.header("Authorization", "Bearer " + token);
