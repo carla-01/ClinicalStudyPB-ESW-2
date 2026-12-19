@@ -1,12 +1,5 @@
 package clinicalstudypb.candidato;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +10,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -192,20 +191,57 @@ class RecrutamentoIntegrationTest {
 				.isEqualTo("hash");
 	}
 
-	@Test
-	void emailDeUsuarioDaEquipeBloqueiaAInclusaoSemGravarNada() throws Exception {
-		Long candidatoId = candidatoProntoParaIncluir(coordenador.getEmail());
+@Test
+void emailDeUsuarioDaEquipePermiteInclusaoComMesmaConta()
+        throws Exception {
 
-		mvc.perform(comoCoordenador(post("/candidatos/" + candidatoId + "/inclusao")))
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.codigo").value("EMAIL_DE_OUTRO_PERFIL"));
+    Long candidatoId =
+            candidatoProntoParaIncluir(coordenador.getEmail());
 
-		Candidato candidato = candidatos.findById(candidatoId).orElseThrow();
-		assertThat(candidato.getStatus()).isEqualTo(StatusCandidato.ELEGIVEL);
-		assertThat(candidato.getDataInclusao()).isNull();
-		assertThat(jdbc.queryForObject("select usuario_id from candidato where id = ?", Long.class, candidatoId))
-				.isNull();
-	}
+    mvc.perform(comoCoordenador(
+            post("/candidatos/" + candidatoId + "/inclusao")
+    ))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.conta.usuarioId")
+                    .value(coordenador.getId()))
+            .andExpect(jsonPath("$.conta.contaExistente")
+                    .value(true))
+            .andExpect(jsonPath("$.conta.senhaProvisoria")
+                    .doesNotExist());
+
+    Candidato candidato = candidatos
+            .findById(candidatoId)
+            .orElseThrow();
+
+    assertThat(candidato.getStatus())
+            .isEqualTo(StatusCandidato.INCLUIDO);
+
+    assertThat(candidato.getDataInclusao()).isNotNull();
+
+    assertThat(jdbc.queryForObject(
+            "select usuario_id from candidato where id = ?",
+            Long.class,
+            candidatoId
+    )).isEqualTo(coordenador.getId());
+
+    assertThat(jdbc.queryForObject(
+            "select perfil from usuario where id = ?",
+            String.class,
+            coordenador.getId()
+    )).isEqualTo("COORDENADOR");
+
+    assertThat(jdbc.queryForObject(
+            "select senha_hash from usuario where id = ?",
+            String.class,
+            coordenador.getId()
+    )).isEqualTo("hash");
+
+    assertThat(jdbc.queryForObject(
+            "select count(*) from usuario where lower(email) = ?",
+            Long.class,
+            coordenador.getEmail().toLowerCase()
+    )).isEqualTo(1L);
+}
 
 	@Test
 	void novaSenhaProvisoriaInvalidaASenhaAnterior() throws Exception {

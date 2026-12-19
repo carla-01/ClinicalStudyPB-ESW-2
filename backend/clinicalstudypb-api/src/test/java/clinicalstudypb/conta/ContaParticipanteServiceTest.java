@@ -1,22 +1,21 @@
 package clinicalstudypb.conta;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.time.LocalDate;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,9 +23,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import clinicalstudypb.candidato.Candidato;
 import clinicalstudypb.candidato.CandidatoRepository;
-import clinicalstudypb.conta.dto.ContaParticipanteResponse;
 import clinicalstudypb.config.erro.RecursoNaoEncontradoException;
 import clinicalstudypb.config.erro.RegraNegocioException;
+import clinicalstudypb.conta.dto.ContaParticipanteResponse;
 import clinicalstudypb.estudo.Estudo;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
@@ -106,21 +105,93 @@ class ContaParticipanteServiceTest {
 		assertThat(existente.isAtivo()).isFalse();
 	}
 
-	@ParameterizedTest
-	@EnumSource(value = Perfil.class, names = "PARTICIPANTE", mode = EnumSource.Mode.EXCLUDE)
-	void emailDeUsuarioDaEquipeGeraConflito(Perfil perfil) {
-		Candidato candidato = candidato("carlos@teste.com");
-		when(usuarios.findByEmailIgnoreCase("carlos@teste.com"))
-				.thenReturn(Optional.of(new Usuario("Carlos", "carlos@teste.com", null, perfil, "hash")));
+@ParameterizedTest
+@EnumSource(Perfil.class)
+void reaproveitaContaExistenteIndependentementeDoPerfil(Perfil perfil) {
 
-		assertThatThrownBy(() -> servico.vincularOuCriar(candidato))
-				.isInstanceOfSatisfying(RegraNegocioException.class, ex -> {
-					assertThat(ex.getCodigo()).isEqualTo("EMAIL_DE_OUTRO_PERFIL");
-					assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-				});
-		assertThat(candidato.getUsuario()).isNull();
-		verify(usuarios, never()).save(any());
-	}
+    Candidato candidato = candidato("carlos@teste.com");
+
+    Usuario existente = comId(
+            new Usuario(
+                    "Carlos",
+                    "carlos@teste.com",
+                    null,
+                    perfil,
+                    "hash-antigo"
+            ),
+            7L
+    );
+
+    when(usuarios.findByEmailIgnoreCase("carlos@teste.com"))
+            .thenReturn(Optional.of(existente));
+
+    ContaParticipanteResponse conta =
+            servico.vincularOuCriar(candidato);
+
+    assertThat(candidato.getUsuario()).isSameAs(existente);
+    assertThat(existente.getPerfil()).isEqualTo(perfil);
+    assertThat(existente.getSenhaHash()).isEqualTo("hash-antigo");
+
+    assertThat(conta).isEqualTo(
+            new ContaParticipanteResponse(
+                    7L,
+                    "carlos@teste.com",
+                    true,
+                    true,
+                    null
+            )
+    );
+
+    verify(usuarios, never()).save(any());
+    verify(geradorSenha, never()).gerar();
+    verify(codificadorSenha, never()).encode(any());
+}
+
+
+@ParameterizedTest
+@EnumSource(
+        value = Perfil.class,
+        names = "PARTICIPANTE",
+        mode = EnumSource.Mode.EXCLUDE
+)
+void naoPermiteRedefinirSenhaDeContaProfissional(Perfil perfil) {
+
+    Usuario conta = comId(
+            new Usuario(
+                    "Carlos",
+                    "carlos@teste.com",
+                    null,
+                    perfil,
+                    "hash-antigo"
+            ),
+            7L
+    );
+
+    Candidato candidato = candidato("carlos@teste.com");
+
+    candidato.vincularConta(conta);
+
+    when(candidatos.findById(5L))
+            .thenReturn(Optional.of(candidato));
+
+    assertThatThrownBy(() -> servico.redefinirSenha(5L))
+            .isInstanceOfSatisfying(
+                    RegraNegocioException.class,
+                    ex -> {
+                        assertThat(ex.getCodigo())
+                                .isEqualTo("REDEFINICAO_SENHA_NAO_PERMITIDA");
+
+                        assertThat(ex.getStatus())
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+                    }
+            );
+
+    assertThat(conta.getSenhaHash()).isEqualTo("hash-antigo");
+
+    verify(geradorSenha, never()).gerar();
+    verify(codificadorSenha, never()).encode(any());
+}
+
 
 	// ---- Consulta
 

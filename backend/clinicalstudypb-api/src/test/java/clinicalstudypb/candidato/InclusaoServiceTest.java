@@ -1,29 +1,28 @@
 package clinicalstudypb.candidato;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.any;
-
 import java.time.LocalDate;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
 import clinicalstudypb.candidato.dto.InclusaoResponse;
-import clinicalstudypb.conta.ContaParticipanteService;
-import clinicalstudypb.conta.dto.ContaParticipanteResponse;
 import clinicalstudypb.config.erro.RecursoNaoEncontradoException;
 import clinicalstudypb.config.erro.RegraNegocioException;
+import clinicalstudypb.conta.ContaParticipanteService;
+import clinicalstudypb.conta.dto.ContaParticipanteResponse;
 import clinicalstudypb.estudo.EstadoEstudo;
 import clinicalstudypb.estudo.Estudo;
 import clinicalstudypb.estudo.EstudoRepository;
@@ -81,19 +80,41 @@ class InclusaoServiceTest {
 		assertThat(resposta.conta()).isEqualTo(conta);
 	}
 
-	@Test
-	void falhaNaContaNaoIncluiOCandidato() {
-		Candidato candidato = prepararCandidato(EstadoEstudo.RECRUTAMENTO, StatusCandidato.ELEGIVEL, true);
-		when(candidatos.countByEstudoIdAndStatus(1L, StatusCandidato.INCLUIDO)).thenReturn(0L);
-		when(contas.vincularOuCriar(candidato)).thenThrow(new RegraNegocioException("EMAIL_DE_OUTRO_PERFIL",
-				"O e-mail do candidato já pertence a um usuário da equipe", HttpStatus.CONFLICT));
+@Test
+void falhaNaContaNaoIncluiOCandidato() {
 
-		assertThatThrownBy(() -> servico.incluir(5L))
-				.isInstanceOfSatisfying(RegraNegocioException.class,
-						ex -> assertThat(ex.getCodigo()).isEqualTo("EMAIL_DE_OUTRO_PERFIL"));
-		assertThat(candidato.getStatus()).isEqualTo(StatusCandidato.ELEGIVEL);
-		assertThat(candidato.getDataInclusao()).isNull();
-	}
+    Candidato candidato = prepararCandidato(
+            EstadoEstudo.RECRUTAMENTO,
+            StatusCandidato.ELEGIVEL,
+            true
+    );
+
+    when(candidatos.countByEstudoIdAndStatus(
+            1L,
+            StatusCandidato.INCLUIDO
+    )).thenReturn(0L);
+
+    when(contas.vincularOuCriar(candidato))
+            .thenThrow(
+                    new RegraNegocioException(
+                            "FALHA_AO_VINCULAR_CONTA",
+                            "Não foi possível vincular a conta",
+                            HttpStatus.CONFLICT
+                    )
+            );
+
+    assertThatThrownBy(() -> servico.incluir(5L))
+            .isInstanceOfSatisfying(
+                    RegraNegocioException.class,
+                    ex -> assertThat(ex.getCodigo())
+                            .isEqualTo("FALHA_AO_VINCULAR_CONTA")
+            );
+
+    assertThat(candidato.getStatus())
+            .isEqualTo(StatusCandidato.ELEGIVEL);
+
+    assertThat(candidato.getDataInclusao()).isNull();
+}
 
 	@Test
 	void inclusaoBloqueadaNaoCriaConta() {
