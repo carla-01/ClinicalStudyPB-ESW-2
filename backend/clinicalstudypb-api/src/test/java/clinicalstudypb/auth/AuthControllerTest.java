@@ -1,15 +1,10 @@
 package clinicalstudypb.auth;
 
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -18,12 +13,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 
+import clinicalstudypb.candidato.CandidatoRepository;
 import clinicalstudypb.config.SecurityConfig;
 import clinicalstudypb.config.erro.RespostaNaoAutenticado;
 import clinicalstudypb.config.erro.RespostaSemPermissao;
+import clinicalstudypb.membroestudo.MembroEstudoService;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
@@ -42,8 +43,14 @@ class AuthControllerTest {
 	@Autowired
 	private PasswordEncoder codificadorSenha;
 
-	@MockitoBean
-	private UsuarioRepository usuarios;
+@MockitoBean
+private UsuarioRepository usuarios;
+
+@MockitoBean
+private MembroEstudoService membros;
+
+@MockitoBean
+private CandidatoRepository candidatos;
 
 	private Usuario ana;
 
