@@ -45,6 +45,10 @@ import clinicalstudypb.usuario.dto.UsuarioCriacaoRequest;
 @WithMockUser(roles = "ADMINISTRADOR")
 class UsuarioControllerTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
+
 	@Autowired
 	private MockMvc mvc;
 

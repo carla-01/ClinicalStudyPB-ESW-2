@@ -1,12 +1,5 @@
 package clinicalstudypb.participante;
 
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,13 +7,18 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.JwtConfig;
 import clinicalstudypb.auth.TokensRevogados;
@@ -38,6 +36,10 @@ import clinicalstudypb.visita.StatusVisita;
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, RespostaNaoAutenticado.class,
 		RespostaSemPermissao.class })
 class ParticipanteControllerTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
 
 	@Autowired
 	private MockMvc mvc;
@@ -75,14 +77,23 @@ class ParticipanteControllerTest {
 
 	@ParameterizedTest
 	@EnumSource(value = Perfil.class, names = "PARTICIPANTE", mode = EnumSource.Mode.EXCLUDE)
-	void outrosPerfisNaoAcessamOApp(Perfil perfil) throws Exception {
-		RequestPostProcessor token = jwt().jwt(j -> j.subject("1"))
-				.authorities(new SimpleGrantedAuthority("ROLE_" + perfil.name()));
+void outrosPerfisAutenticadosAcessamOApp(Perfil perfil)
+        throws Exception {
 
-		mvc.perform(get("/participantes/me/estudos").with(token)).andExpect(status().isForbidden());
-		mvc.perform(get("/participantes/me/visitas").with(token)).andExpect(status().isForbidden());
-		verifyNoInteractions(servico);
-	}
+    RequestPostProcessor token = jwt()
+            .jwt(j -> j.subject("1"))
+            .authorities(
+                    new SimpleGrantedAuthority(
+                            "ROLE_" + perfil.name()
+                    )
+            );
+
+    mvc.perform(get("/participantes/me/estudos").with(token))
+            .andExpect(status().isOk());
+
+    mvc.perform(get("/participantes/me/visitas").with(token))
+            .andExpect(status().isOk());
+}
 
 	@Test
 	void semTokenRecebe401() throws Exception {

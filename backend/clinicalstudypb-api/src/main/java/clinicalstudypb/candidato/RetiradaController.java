@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,9 +21,11 @@ import jakarta.validation.Valid;
 public class RetiradaController {
 
 	private final RetiradaService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public RetiradaController(RetiradaService servico) {
+	public RetiradaController(RetiradaService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@PostMapping("/candidatos/{candidatoId}/retirada")
@@ -29,6 +33,7 @@ public class RetiradaController {
 			description = "Cancela as visitas agendadas e libera a vaga. O motivo é obrigatório.")
 	public RetiradaResponse retirar(@PathVariable Long candidatoId, @Valid @RequestBody RetiradaRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(token.getSubject()), candidatoId);
 		return servico.retirar(candidatoId, dados, Long.valueOf(token.getSubject()));
 	}
 

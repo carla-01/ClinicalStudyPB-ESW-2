@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,14 +18,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class ConsentimentoController {
 
 	private final ConsentimentoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public ConsentimentoController(ConsentimentoService servico) {
+	public ConsentimentoController(ConsentimentoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@PostMapping("/candidatos/{candidatoId}/consentimento")
 	@Operation(summary = "Registra o consentimento", description = "Registra o consentimento informado por um candidato.")
 	public CandidatoResponse registrar(@PathVariable Long candidatoId, @AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(token.getSubject()), candidatoId);
 		return servico.registrar(candidatoId, Long.valueOf(token.getSubject()));
 	}
 

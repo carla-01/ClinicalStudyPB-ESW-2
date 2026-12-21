@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -79,6 +81,7 @@ class RecrutamentoErrosIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de erros do recrutamento", "Objetivo do teste de integração",
 				pesquisadora, LocalDate.now(), null, 1));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		definirEstado("RECRUTAMENTO");
 		idade = criterios.save(new Criterio(estudo, TipoCriterio.INCLUSAO, "Idade entre 18 e 65 anos", 1));
 		candidatoId = cadastrarPelaApi("base@teste.com");
@@ -92,6 +95,7 @@ class RecrutamentoErrosIntegrationTest {
 				"select usuario_id from candidato where estudo_id = ? and usuario_id is not null", Long.class, estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from criterio where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				administrador.getId(), participante.getId());

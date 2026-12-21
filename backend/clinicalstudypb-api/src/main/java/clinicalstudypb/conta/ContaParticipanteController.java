@@ -1,5 +1,11 @@
 package clinicalstudypb.conta;
 
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,22 +22,26 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class ContaParticipanteController {
 
 	private final ContaParticipanteService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public ContaParticipanteController(ContaParticipanteService servico) {
+	public ContaParticipanteController(ContaParticipanteService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping("/candidatos/{candidatoId}/conta")
 	@Operation(summary = "Consulta a conta do participante",
 			description = "Mostra o e-mail de acesso e se a conta está ativa. A senha nunca é devolvida aqui.")
-	public ContaParticipanteResponse consultar(@PathVariable Long candidatoId) {
+	public ContaParticipanteResponse consultar(@PathVariable Long candidatoId, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(jwt.getSubject()), candidatoId);
 		return servico.consultar(candidatoId);
 	}
 
 	@PostMapping("/candidatos/{candidatoId}/conta/senha-provisoria")
 	@Operation(summary = "Gera uma nova senha provisória",
 			description = "Substitui a senha do participante e devolve a nova uma única vez.")
-	public ContaParticipanteResponse redefinirSenha(@PathVariable Long candidatoId) {
+	public ContaParticipanteResponse redefinirSenha(@PathVariable Long candidatoId, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(jwt.getSubject()), candidatoId);
 		return servico.redefinirSenha(candidatoId);
 	}
 

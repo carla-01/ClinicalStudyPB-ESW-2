@@ -1,5 +1,7 @@
 package clinicalstudypb.visitaprevista;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -74,6 +76,7 @@ class VisitaPrevistaRegrasIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo RF06 regras", "Objetivo do teste de integração",
 				pesquisadora, LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora);
 
 		VisitaPrevista visita = new VisitaPrevista(estudo, 1, "Visita de triagem", 0, 2, "Avaliação inicial");
 		visita.substituirAtividades(List.of(new Atividade(1, "Coleta de sangue")));
@@ -84,6 +87,7 @@ class VisitaPrevistaRegrasIntegrationTest {
 	@AfterEach
 	void limparDados() {
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?)", pesquisadora.getId(), participante.getId());
 	}

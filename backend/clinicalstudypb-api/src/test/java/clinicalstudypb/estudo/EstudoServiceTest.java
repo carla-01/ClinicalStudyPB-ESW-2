@@ -1,24 +1,23 @@
 package clinicalstudypb.estudo;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -30,12 +29,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import clinicalstudypb.config.erro.RecursoNaoEncontradoException;
 import clinicalstudypb.config.erro.RegraNegocioException;
 import clinicalstudypb.config.erro.ValidacaoException;
-import clinicalstudypb.estudo.dto.EstudoRequest;
 import clinicalstudypb.estudo.dto.EstudoEstadoRequest;
+import clinicalstudypb.estudo.dto.EstudoRequest;
+import clinicalstudypb.membroestudo.MembroEstudoService;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
-
 @ExtendWith(MockitoExtension.class)
 class EstudoServiceTest {
 
@@ -47,15 +46,23 @@ class EstudoServiceTest {
 	@Mock
 	private UsuarioRepository usuarios;
 
+	@Mock
+private MembroEstudoService membros;
+
 	private EstudoService servico;
 
 	private Usuario pesquisadora;
 
-	@BeforeEach
-	void configurar() {
-		servico = new EstudoService(repositorio, usuarios);
-		pesquisadora = usuario(2L, Perfil.PESQUISADOR);
-	}
+@BeforeEach
+void configurar() {
+    servico = new EstudoService(
+            repositorio,
+            usuarios,
+            membros
+    );
+
+    pesquisadora = usuario(2L, Perfil.PESQUISADOR);
+}
 
 	// ---- Cadastro
 
@@ -145,7 +152,8 @@ class EstudoServiceTest {
 	void atualizarAlteraOsDadosSemMudarOEstado() {
 		Estudo existente = estudo(EstadoEstudo.RECRUTAMENTO);
 		Usuario outraPesquisadora = usuario(3L, Perfil.PESQUISADOR);
-		when(repositorio.findById(1L)).thenReturn(Optional.of(existente));
+		when(repositorio.buscarParaAtualizar(1L))
+        .thenReturn(Optional.of(existente));
 		when(usuarios.findById(3L)).thenReturn(Optional.of(outraPesquisadora));
 
 		Estudo atualizado = servico.atualizar(1L, new EstudoRequest("Novo título", "Novo objetivo", 3L,
@@ -155,11 +163,15 @@ class EstudoServiceTest {
 		assertThat(atualizado.getResponsavel()).isSameAs(outraPesquisadora);
 		assertThat(atualizado.getLimiteParticipantes()).isEqualTo(50);
 		assertThat(atualizado.getEstado()).isEqualTo(EstadoEstudo.RECRUTAMENTO);
+		verify(membros).garantirVinculoResponsavel(atualizado);
 	}
 
 	@Test
 	void atualizarEstudoEncerradoGeraConflito() {
-		when(repositorio.findById(1L)).thenReturn(Optional.of(estudo(EstadoEstudo.ENCERRADO)));
+		when(repositorio.buscarParaAtualizar(1L))
+        .thenReturn(
+                Optional.of(estudo(EstadoEstudo.ENCERRADO))
+        );
 
 		assertThatThrownBy(() -> servico.atualizar(1L, dados(INICIO, null, 10)))
 				.isInstanceOfSatisfying(RegraNegocioException.class, ex -> {
@@ -170,7 +182,10 @@ class EstudoServiceTest {
 
 	@Test
 	void atualizarComDatasInvalidasEInvalido() {
-		when(repositorio.findById(1L)).thenReturn(Optional.of(estudo(EstadoEstudo.PLANEJAMENTO)));
+		when(repositorio.buscarParaAtualizar(1L))
+        .thenReturn(
+                Optional.of(estudo(EstadoEstudo.PLANEJAMENTO))
+        );
 
 		assertThatThrownBy(() -> servico.atualizar(1L, dados(INICIO, INICIO.minusMonths(1), 10)))
 				.isInstanceOf(ValidacaoException.class);
@@ -178,7 +193,8 @@ class EstudoServiceTest {
 
 	@Test
 	void atualizarEstudoInexistenteLancaNaoEncontrado() {
-		when(repositorio.findById(99L)).thenReturn(Optional.empty());
+		when(repositorio.buscarParaAtualizar(99L))
+        .thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> servico.atualizar(99L, dados(INICIO, null, 10)))
 				.isInstanceOf(RecursoNaoEncontradoException.class);

@@ -1,5 +1,11 @@
 package clinicalstudypb.historico;
 
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,9 +21,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class HistoricoController {
 
 	private final HistoricoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public HistoricoController(HistoricoService servico) {
+	public HistoricoController(HistoricoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping("/candidatos/{id}/historico")
@@ -25,7 +33,8 @@ public class HistoricoController {
 			description = "Somente leitura. Dados da participação (com a retirada, se houver) e todas as visitas, "
 					+ "da mais antiga para a mais recente, cada uma com os resultados registrados. "
 					+ "Candidato que nunca foi incluído responde 409 PARTICIPANTE_NAO_INCLUIDO.")
-	public HistoricoResponse consultar(@PathVariable Long id) {
+	public HistoricoResponse consultar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirConsultaCandidato(Long.valueOf(jwt.getSubject()), id);
 		return servico.consultar(id);
 	}
 

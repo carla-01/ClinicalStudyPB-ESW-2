@@ -1,21 +1,15 @@
 package clinicalstudypb.estudo;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -26,12 +20,21 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.JwtConfig;
 import clinicalstudypb.auth.TokensRevogados;
@@ -39,15 +42,19 @@ import clinicalstudypb.config.SecurityConfig;
 import clinicalstudypb.config.erro.RecursoNaoEncontradoException;
 import clinicalstudypb.config.erro.RegraNegocioException;
 import clinicalstudypb.config.erro.ValidacaoException;
-import clinicalstudypb.estudo.dto.EstudoRequest;
 import clinicalstudypb.estudo.dto.EstudoEstadoRequest;
+import clinicalstudypb.estudo.dto.EstudoRequest;
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 
 @WebMvcTest(EstudoController.class)
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, EstudoControllerTest.RespostasDeSeguranca.class })
-@WithMockUser(roles = "PESQUISADOR")
 class EstudoControllerTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
+
 
 	// Carrega as respostas 401/403 do pacote de erros, sejam quais forem as existentes
 	@TestConfiguration
@@ -56,6 +63,14 @@ class EstudoControllerTest {
 					classes = { AuthenticationEntryPoint.class, AccessDeniedHandler.class }))
 	static class RespostasDeSeguranca {
 	}
+
+private static RequestPostProcessor pesquisador() {
+    return jwt()
+            .jwt(token -> token.subject("2"))
+            .authorities(
+                    new SimpleGrantedAuthority("ROLE_PESQUISADOR")
+            );
+}
 
 	private static final String CORPO_VALIDO = """
 			{"titulo": "Estudo de hipertensão", "objetivo": "Avaliar adesão ao tratamento",
@@ -68,11 +83,14 @@ class EstudoControllerTest {
 	@MockitoBean
 	private EstudoService servico;
 
+@MockitoBean
+private AutorizacaoEstudoService autorizacao;
+
 	@Test
 	void criarRetorna201NoFormatoDoContrato() throws Exception {
 		when(servico.criar(any(EstudoRequest.class))).thenReturn(estudo(7L));
 
-		mvc.perform(post("/estudos").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(post("/estudos").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isCreated())
 				.andExpect(header().string("Location", "/api/estudos/7"))
 				.andExpect(jsonPath("$.id").value(7))
@@ -87,7 +105,7 @@ class EstudoControllerTest {
 
 	@Test
 	void criarSemCamposObrigatoriosRetorna400ComOsCampos() throws Exception {
-		mvc.perform(post("/estudos").contentType(MediaType.APPLICATION_JSON).content("{}"))
+		mvc.perform(post("/estudos").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.codigo").value("VALIDACAO"))
 				.andExpect(jsonPath("$.detalhes.length()").value(5));
@@ -96,7 +114,7 @@ class EstudoControllerTest {
 
 	@Test
 	void criarComLimiteZeroRetorna400() throws Exception {
-		mvc.perform(post("/estudos").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/estudos").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"titulo": "Estudo", "objetivo": "Objetivo", "responsavelId": 2,
 				 "dataInicio": "2026-11-01", "limiteParticipantes": 0}
 				"""))
@@ -107,7 +125,7 @@ class EstudoControllerTest {
 
 	@Test
 	void criarComDataEmFormatoInvalidoRetorna400() throws Exception {
-		mvc.perform(post("/estudos").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/estudos").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content("""
 				{"titulo": "Estudo", "objetivo": "Objetivo", "responsavelId": 2,
 				 "dataInicio": "01/11/2026", "limiteParticipantes": 10}
 				"""))
@@ -120,7 +138,7 @@ class EstudoControllerTest {
 		when(servico.criar(any(EstudoRequest.class))).thenThrow(
 				new ValidacaoException("dataFim", "A data de término não pode ser anterior à data de início"));
 
-		mvc.perform(post("/estudos").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(post("/estudos").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.codigo").value("VALIDACAO"))
 				.andExpect(jsonPath("$.detalhes[0].campo").value("dataFim"))
@@ -129,10 +147,15 @@ class EstudoControllerTest {
 
 	@Test
 	void listarRetornaPaginaComFiltros() throws Exception {
-		when(servico.listar(eq(EstadoEstudo.PLANEJAMENTO), eq("hiper"), any()))
-				.thenReturn(new PageImpl<>(List.of(estudo(1L)), PageRequest.of(0, 20), 1));
+when(servico.listar(
+        eq(EstadoEstudo.PLANEJAMENTO),
+        eq("hiper"),
+        any(),
+        any(Long.class)
+))
+		.thenReturn(new PageImpl<>(List.of(estudo(1L)), PageRequest.of(0, 20), 1));
 
-		mvc.perform(get("/estudos").param("estado", "PLANEJAMENTO").param("busca", "hiper"))
+		mvc.perform(get("/estudos").with(pesquisador()).param("estado", "PLANEJAMENTO").param("busca", "hiper"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[0].titulo").value("Estudo de hipertensão"))
 				.andExpect(jsonPath("$.totalElements").value(1))
@@ -141,7 +164,7 @@ class EstudoControllerTest {
 
 	@Test
 	void listarComEstadoInexistenteRetorna400() throws Exception {
-		mvc.perform(get("/estudos").param("estado", "ARQUIVADO"))
+		mvc.perform(get("/estudos").with(pesquisador()).param("estado", "ARQUIVADO"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.codigo").value("VALIDACAO"));
 	}
@@ -150,7 +173,7 @@ class EstudoControllerTest {
 	void buscarInexistenteRetorna404() throws Exception {
 		when(servico.buscar(99L)).thenThrow(new RecursoNaoEncontradoException("Estudo não encontrado"));
 
-		mvc.perform(get("/estudos/99"))
+		mvc.perform(get("/estudos/99").with(pesquisador()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
 	}
@@ -159,7 +182,7 @@ class EstudoControllerTest {
 	void atualizarRetorna200() throws Exception {
 		when(servico.atualizar(eq(1L), any(EstudoRequest.class))).thenReturn(estudo(1L));
 
-		mvc.perform(put("/estudos/1").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(put("/estudos/1").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(1));
 	}
@@ -169,7 +192,7 @@ class EstudoControllerTest {
 		when(servico.atualizar(eq(1L), any(EstudoRequest.class))).thenThrow(new RegraNegocioException(
 				"ESTUDO_ENCERRADO", "Estudo encerrado não pode ser editado", HttpStatus.CONFLICT));
 
-		mvc.perform(put("/estudos/1").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(put("/estudos/1").with(pesquisador()).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("ESTUDO_ENCERRADO"));
 	}
@@ -180,7 +203,7 @@ class EstudoControllerTest {
 		ReflectionTestUtils.setField(alterado, "estado", EstadoEstudo.RECRUTAMENTO);
 		when(servico.alterarEstado(eq(1L), any(EstudoEstadoRequest.class))).thenReturn(alterado);
 
-		mvc.perform(patch("/estudos/1/estado").contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(patch("/estudos/1/estado").with(pesquisador()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"estado\":\"RECRUTAMENTO\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(1))
@@ -193,7 +216,7 @@ class EstudoControllerTest {
 				new RegraNegocioException("TRANSICAO_ESTADO_INVALIDA",
 						"Transição de estado inválida: PLANEJAMENTO -> EXECUCAO", HttpStatus.CONFLICT));
 
-		mvc.perform(patch("/estudos/1/estado").contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(patch("/estudos/1/estado").with(pesquisador()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"estado\":\"EXECUCAO\"}"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("TRANSICAO_ESTADO_INVALIDA"))

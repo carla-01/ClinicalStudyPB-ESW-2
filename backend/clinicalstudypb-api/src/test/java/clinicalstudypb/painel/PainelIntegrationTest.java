@@ -1,5 +1,7 @@
 package clinicalstudypb.painel;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +62,7 @@ class PainelIntegrationTest {
 		participante = salvarUsuario("part.p." + sufixo, Perfil.PARTICIPANTE);
 		estudoId = estudos.save(new Estudo("Estudo do painel", "Objetivo do teste do painel", pesquisadora,
 				LocalDate.now(), null, 10)).getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 	}
 
 	// Apaga só o que o teste criou: o banco é compartilhado com os outros testes de integração
@@ -71,6 +74,7 @@ class PainelIntegrationTest {
 		jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				administrador.getId(), participante.getId());

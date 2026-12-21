@@ -1,15 +1,8 @@
 package clinicalstudypb.estudo;
 
-import static org.hamcrest.Matchers.startsWith;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.startsWith;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,10 +13,17 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 
 import clinicalstudypb.auth.TokenService;
+import clinicalstudypb.membroestudo.VinculosTeste;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
@@ -68,6 +68,7 @@ class EstudoIntegrationTest {
 	// Apaga só o que o teste criou: o banco é compartilhado com os outros testes de integração
 	@AfterEach
 	void limparDados() {
+		jdbc.update("delete from membro_estudo where estudo_id in (select id from estudo where responsavel_id = ?)", pesquisadora.getId());
 		jdbc.update("delete from estudo where responsavel_id = ?", pesquisadora.getId());
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", pesquisadora.getId(), coordenador.getId(),
 				administrador.getId(), participante.getId());
@@ -126,6 +127,8 @@ class EstudoIntegrationTest {
 	@Test
 	void coordenadorEAdministradorConsultamMasNaoCadastramNemEditam() throws Exception {
 		Long id = criarPelaApi("Estudo perfis " + sufixo);
+
+		VinculosTeste.vincular(jdbc, id, coordenador);
 
 		for (Usuario usuario : new Usuario[] { coordenador, administrador }) {
 			mvc.perform(como(usuario, get("/estudos").param("busca", sufixo)))

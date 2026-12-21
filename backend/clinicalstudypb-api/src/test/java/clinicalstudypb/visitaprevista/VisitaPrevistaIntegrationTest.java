@@ -1,11 +1,5 @@
 package clinicalstudypb.visitaprevista;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +15,16 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import clinicalstudypb.auth.TokenService;
 import clinicalstudypb.estudo.Estudo;
 import clinicalstudypb.estudo.EstudoRepository;
+import clinicalstudypb.membroestudo.VinculosTeste;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
@@ -70,7 +71,8 @@ class VisitaPrevistaIntegrationTest {
 		usuariosCriados.add(responsavel.getId());
 		Estudo estudo = estudos.save(new Estudo("Estudo RF06", "Objetivo do teste de integração",
 				responsavel, LocalDate.now(), null, 10));
-		estudoId = estudo.getId();
+estudoId = estudo.getId();
+VinculosTeste.vincular(jdbc, estudoId, responsavel);
 
 		VisitaPrevista visita = new VisitaPrevista(estudo, 1, "Visita de triagem", 0, 2,
 				"Avaliação inicial");
@@ -82,6 +84,7 @@ class VisitaPrevistaIntegrationTest {
 	@AfterEach
 	void limparDados() {
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		usuariosCriados.forEach(id -> jdbc.update("delete from usuario where id = ?", id));
 	}
@@ -155,18 +158,43 @@ class VisitaPrevistaIntegrationTest {
 				.andExpect(status().isForbidden());
 	}
 
-	private MockHttpServletRequestBuilder comToken(MockHttpServletRequestBuilder requisicao, Perfil perfil) {
-		Usuario usuario;
-		if (perfil == Perfil.PESQUISADOR) {
-			usuario = responsavel;
-		} else {
-			String email = perfil.name().toLowerCase() + "." + sufixo + "@clinical.test";
-			usuario = usuarios.findByEmailIgnoreCase(email).orElseGet(() -> {
-				Usuario criado = usuarios.save(new Usuario(perfil.name(), email, null, perfil, "hash"));
-				usuariosCriados.add(criado.getId());
-				return criado;
-			});
-		}
-		return requisicao.header("Authorization", "Bearer " + tokens.gerar(usuario).valor());
-	}
+private MockHttpServletRequestBuilder comToken(
+        MockHttpServletRequestBuilder requisicao,
+        Perfil perfil) {
+
+    Usuario usuario;
+
+    if (perfil == Perfil.PESQUISADOR) {
+        usuario = responsavel;
+    } else {
+        String email = perfil.name().toLowerCase()
+                + "." + sufixo + "@clinical.test";
+
+        usuario = usuarios.findByEmailIgnoreCase(email)
+                .orElseGet(() -> {
+                    Usuario criado = usuarios.save(
+                            new Usuario(
+                                    perfil.name(),
+                                    email,
+                                    null,
+                                    perfil,
+                                    "hash"
+                            )
+                    );
+
+                    usuariosCriados.add(criado.getId());
+
+                    return criado;
+                });
+    }
+
+    if (perfil == Perfil.COORDENADOR) {
+        VinculosTeste.vincular(jdbc, estudoId, usuario);
+    }
+
+    return requisicao.header(
+            "Authorization",
+            "Bearer " + tokens.gerar(usuario).valor()
+    );
+}
 }

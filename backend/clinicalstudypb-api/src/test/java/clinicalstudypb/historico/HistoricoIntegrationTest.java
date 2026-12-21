@@ -1,5 +1,7 @@
 package clinicalstudypb.historico;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +72,7 @@ class HistoricoIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo do histórico", "Objetivo do teste do histórico", pesquisadora,
 				LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		jdbc.update("update estudo set estado = 'EXECUCAO' where id = ?", estudoId);
 		triagemId = jdbc.queryForObject("""
 				insert into visita_prevista (estudo_id, ordem, nome, dia_previsto, janela_dias)
@@ -98,6 +101,7 @@ class HistoricoIntegrationTest {
 		jdbc.update("delete from visita where candidato_id in (select id from candidato where estudo_id = ?)", estudoId);
 		jdbc.update("delete from candidato where estudo_id = ?", estudoId);
 		jdbc.update("delete from visita_prevista where estudo_id = ?", estudoId);
+		jdbc.update("delete from membro_estudo where estudo_id = ?", estudoId);
 		jdbc.update("delete from estudo where id = ?", estudoId);
 		jdbc.update("delete from usuario where id in (?, ?, ?, ?)", coordenador.getId(), pesquisadora.getId(),
 				administrador.getId(), conta.getId());

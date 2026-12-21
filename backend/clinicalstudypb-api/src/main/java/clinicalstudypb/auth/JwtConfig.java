@@ -22,6 +22,9 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
+import clinicalstudypb.usuario.Usuario;
+import clinicalstudypb.usuario.UsuarioRepository;
+
 // RF02: geração e validação dos tokens JWT (assinatura HS256 com segredo compartilhado)
 @Configuration
 public class JwtConfig {
@@ -44,15 +47,69 @@ public class JwtConfig {
 	}
 
 	// Além da assinatura e da expiração, recusa tokens encerrados no logout
-	@Bean
-	JwtDecoder jwtDecoder(TokensRevogados tokensRevogados) {
-		NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(chave).macAlgorithm(MacAlgorithm.HS256).build();
-		OAuth2TokenValidator<Jwt> naoRevogado = jwt -> tokensRevogados.estaRevogado(jwt.getId())
-				? OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Sessão encerrada", null))
-				: OAuth2TokenValidatorResult.success();
-		decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), naoRevogado));
-		return decoder;
-	}
+@Bean
+JwtDecoder jwtDecoder(
+        TokensRevogados tokensRevogados,
+        UsuarioRepository usuarios) {
+
+    NimbusJwtDecoder decoder = NimbusJwtDecoder
+            .withSecretKey(chave)
+            .macAlgorithm(MacAlgorithm.HS256)
+            .build();
+
+    OAuth2TokenValidator<Jwt> naoRevogado =
+            jwt -> tokensRevogados.estaRevogado(jwt.getId())
+                    ? OAuth2TokenValidatorResult.failure(
+                            new OAuth2Error(
+                                    "invalid_token",
+                                    "Sessão encerrada",
+                                    null
+                            )
+                    )
+                    : OAuth2TokenValidatorResult.success();
+
+    OAuth2TokenValidator<Jwt> contaValida = jwt -> {
+
+        try {
+
+            Long usuarioId = Long.valueOf(jwt.getSubject());
+
+            boolean valido = usuarios.findById(usuarioId)
+                    .filter(Usuario::isAtivo)
+                    .filter(usuario ->
+                            usuario.getPerfil().name().equals(
+                                    jwt.getClaimAsString(CLAIM_PERFIL)
+                            )
+                    )
+                    .isPresent();
+
+            if (valido) {
+                return OAuth2TokenValidatorResult.success();
+            }
+
+        } catch (NumberFormatException ex) {
+            // Identificador inválido no token.
+        }
+
+        return OAuth2TokenValidatorResult.failure(
+                new OAuth2Error(
+                        "invalid_token",
+                        "Conta inativa ou sessão inválida",
+                        null
+                )
+        );
+    };
+
+    decoder.setJwtValidator(
+            new DelegatingOAuth2TokenValidator<>(
+                    JwtValidators.createDefault(),
+                    naoRevogado,
+                    contaValida
+            )
+    );
+
+    return decoder;
+}
 
 	// O perfil do token vira a autoridade ROLE_<PERFIL>, usada no controle de acesso (RF03)
 	@Bean
