@@ -1,5 +1,7 @@
 package clinicalstudypb.solicitacao;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import java.util.List;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,9 +26,11 @@ import jakarta.validation.Valid;
 public class SolicitacaoController {
 
 	private final SolicitacaoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public SolicitacaoController(SolicitacaoService servico) {
+	public SolicitacaoController(SolicitacaoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping("/estudos/{estudoId}/solicitacoes")
@@ -34,7 +38,8 @@ public class SolicitacaoController {
 			description = "Mais recentes primeiro, com filtros opcionais de status e tipo. Perfil permitido COORDENADOR.")
 	public List<SolicitacaoResponse> listar(@PathVariable Long estudoId,
 			@RequestParam(required = false) StatusSolicitacao status,
-			@RequestParam(required = false) TipoSolicitacao tipo) {
+			@RequestParam(required = false) TipoSolicitacao tipo, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenador(Long.valueOf(jwt.getSubject()), estudoId);
 		return servico.listarDoEstudo(estudoId, status, tipo);
 	}
 
@@ -46,6 +51,7 @@ public class SolicitacaoController {
 					+ "PARTICIPANTE_JA_RETIRADO, PARTICIPANTE_NAO_INCLUIDO, ESTUDO_ENCERRADO.")
 	public SolicitacaoResponse aprovar(@PathVariable Long id,
 			@Valid @RequestBody(required = false) AprovacaoRequest dados, @AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorSolicitacao(Long.valueOf(token.getSubject()), id);
 		return servico.aprovar(id, dados, usuarioDo(token));
 	}
 
@@ -55,6 +61,7 @@ public class SolicitacaoController {
 					+ "Erro 409: SOLICITACAO_JA_DECIDIDA.")
 	public SolicitacaoResponse recusar(@PathVariable Long id, @Valid @RequestBody RecusaRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorSolicitacao(Long.valueOf(token.getSubject()), id);
 		return servico.recusar(id, dados, usuarioDo(token));
 	}
 

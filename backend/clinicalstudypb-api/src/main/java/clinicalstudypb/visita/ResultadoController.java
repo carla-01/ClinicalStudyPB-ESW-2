@@ -1,5 +1,7 @@
 package clinicalstudypb.visita;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,15 +23,18 @@ import jakarta.validation.Valid;
 public class ResultadoController {
 
 	private final ResultadoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public ResultadoController(ResultadoService servico) {
+	public ResultadoController(ResultadoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping("/visitas/{id}/resultados")
 	@Operation(summary = "Lista as atividades da visita com os resultados",
 			description = "Todas as atividades da visita prevista, na ordem, com o resultado ou vazio.")
-	public ResultadosResponse listar(@PathVariable Long id) {
+	public ResultadosResponse listar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirConsultaVisita(Long.valueOf(jwt.getSubject()), id);
 		return servico.listar(id);
 	}
 
@@ -38,6 +43,7 @@ public class ResultadoController {
 			description = "Grava em lote; a atividade que já tem resultado é substituída. Só em visita REALIZADA.")
 	public ResultadosResponse registrar(@PathVariable Long id, @Valid @RequestBody ResultadosRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorVisita(Long.valueOf(token.getSubject()), id);
 		return servico.registrar(id, dados, Long.valueOf(token.getSubject()));
 	}
 

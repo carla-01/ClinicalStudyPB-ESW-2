@@ -1,5 +1,11 @@
 package clinicalstudypb.candidato;
 
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import java.net.URI;
 
 import org.springframework.data.domain.PageRequest;
@@ -30,9 +36,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class CandidatoController {
 
 	private final CandidatoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public CandidatoController(CandidatoService servico) {
+	public CandidatoController(CandidatoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping
@@ -41,21 +49,24 @@ public class CandidatoController {
 			@PathVariable Long estudoId,
 			@RequestParam(required = false) StatusCandidato status,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
-			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenador(Long.valueOf(jwt.getSubject()), estudoId);
 		PageRequest paginacao = PageRequest.of(page, size, Sort.by("nome").and(Sort.by("id")));
 		return PaginaResponse.de(servico.listar(estudoId, status, paginacao), CandidatoResponse::de);
 	}
 
 	@GetMapping("/{id}")
 	@Operation(summary = "Consulta um candidato", description = "Retorna os dados de um candidato pelo identificador.")
-	public CandidatoResponse buscar(@PathVariable Long estudoId, @PathVariable Long id) {
+	public CandidatoResponse buscar(@PathVariable Long estudoId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenador(Long.valueOf(jwt.getSubject()), estudoId);
 		return CandidatoResponse.de(servico.buscar(estudoId, id));
 	}
 
 	@PostMapping
 	@Operation(summary = "Cadastra um candidato", description = "Vincula um candidato a um estudo clínico.")
 	public ResponseEntity<CandidatoResponse> criar(@PathVariable Long estudoId,
-			@RequestBody @Valid CandidatoRequest dados) {
+			@RequestBody @Valid CandidatoRequest dados, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenador(Long.valueOf(jwt.getSubject()), estudoId);
 		Candidato candidato = servico.criar(estudoId, dados);
 		return ResponseEntity.created(URI.create("/api/estudos/" + estudoId + "/candidatos/" + candidato.getId()))
 				.body(CandidatoResponse.de(candidato));
@@ -64,7 +75,8 @@ public class CandidatoController {
 	@PutMapping("/{id}")
 	@Operation(summary = "Atualiza um candidato", description = "Atualiza os dados de um candidato do estudo.")
 	public CandidatoResponse atualizar(@PathVariable Long estudoId, @PathVariable Long id,
-			@RequestBody @Valid CandidatoRequest dados) {
+			@RequestBody @Valid CandidatoRequest dados, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenador(Long.valueOf(jwt.getSubject()), estudoId);
 		return CandidatoResponse.de(servico.atualizar(estudoId, id, dados));
 	}
 

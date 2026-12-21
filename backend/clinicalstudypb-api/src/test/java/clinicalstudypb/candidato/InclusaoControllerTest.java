@@ -1,5 +1,12 @@
 package clinicalstudypb.candidato;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.test.context.support.WithMockUser;
+
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +37,25 @@ import clinicalstudypb.config.erro.RespostaSemPermissao;
 		RespostaSemPermissao.class })
 class InclusaoControllerTest {
 
+    private static RequestPostProcessor jwtDoPerfil(String perfil) {
+        String id = switch (perfil) {
+            case "ADMINISTRADOR" -> "1";
+            case "PESQUISADOR" -> "2";
+            case "COORDENADOR" -> "3";
+            default -> "4";
+        };
+
+        return jwt()
+                .jwt(token -> token.subject(id))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + perfil));
+    }
+
+
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private AutorizacaoEstudoService autorizacao;
+
+
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
 
@@ -41,12 +67,12 @@ class InclusaoControllerTest {
 	private InclusaoService servico;
 
 	@Test
-	@WithMockUser(roles = "COORDENADOR")
+	
 	void incluirRetornaAsVagasOcupadasEOTotal() throws Exception {
 		when(servico.incluir(5L)).thenReturn(new InclusaoResponse(12, 30,
 				new ContaParticipanteResponse(40L, "joao@teste.com", true, false, "Ab3dEf5hJk")));
 
-		mvc.perform(post("/candidatos/5/inclusao"))
+		mvc.perform(post("/candidatos/5/inclusao").with(jwtDoPerfil("COORDENADOR")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.vagasOcupadas").value(12))
 				.andExpect(jsonPath("$.limiteParticipantes").value(30))
@@ -56,31 +82,31 @@ class InclusaoControllerTest {
 	}
 
 	@Test
-	@WithMockUser(roles = "COORDENADOR")
+	
 	void vagasEsgotadasRetorna409() throws Exception {
 		when(servico.incluir(5L)).thenThrow(new RegraNegocioException("VAGAS_ESGOTADAS",
 				"Todas as vagas do estudo estão ocupadas", HttpStatus.CONFLICT));
 
-		mvc.perform(post("/candidatos/5/inclusao"))
+		mvc.perform(post("/candidatos/5/inclusao").with(jwtDoPerfil("COORDENADOR")))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("VAGAS_ESGOTADAS"))
 				.andExpect(jsonPath("$.mensagem").value("Todas as vagas do estudo estão ocupadas"));
 	}
 
 	@Test
-	@WithMockUser(roles = "COORDENADOR")
+	
 	void candidatoInexistenteRetorna404() throws Exception {
 		when(servico.incluir(99L)).thenThrow(new RecursoNaoEncontradoException("Candidato não encontrado"));
 
-		mvc.perform(post("/candidatos/99/inclusao"))
+		mvc.perform(post("/candidatos/99/inclusao").with(jwtDoPerfil("COORDENADOR")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
 	}
 
 	@Test
-	@WithMockUser(roles = "PESQUISADOR")
+	
 	void outroPerfilNaoInclui() throws Exception {
-		mvc.perform(post("/candidatos/5/inclusao"))
+		mvc.perform(post("/candidatos/5/inclusao").with(jwtDoPerfil("PESQUISADOR")))
 				.andExpect(status().isForbidden());
 		verifyNoInteractions(servico);
 	}

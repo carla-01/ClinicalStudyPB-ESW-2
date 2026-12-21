@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -79,6 +81,7 @@ class RecrutamentoErrosIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de erros do recrutamento", "Objetivo do teste de integração",
 				pesquisadora, LocalDate.now(), null, 1));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		definirEstado("RECRUTAMENTO");
 		idade = criterios.save(new Criterio(estudo, TipoCriterio.INCLUSAO, "Idade entre 18 e 65 anos", 1));
 		candidatoId = cadastrarPelaApi("base@teste.com");

@@ -1,26 +1,15 @@
 package clinicalstudypb.config;
 
-import java.util.Optional;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-
-import java.util.List;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -30,6 +19,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import clinicalstudypb.auth.AuthController;
 import clinicalstudypb.auth.AuthService;
@@ -42,6 +40,7 @@ import clinicalstudypb.estudo.Estudo;
 import clinicalstudypb.estudo.EstudoController;
 import clinicalstudypb.estudo.EstudoService;
 import clinicalstudypb.estudo.dto.EstudoEstadoRequest;
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.PerfilController;
 import clinicalstudypb.usuario.Usuario;
@@ -73,6 +72,9 @@ class AutorizacaoTest {
 	@MockitoBean
 	private AuthService authService;
 
+@MockitoBean
+private AutorizacaoEstudoService autorizacao;
+
 	@BeforeEach
 	void configurar() {
 		when(usuarioService.listar(any(), any(), any(), any())).thenReturn(Page.empty());
@@ -80,7 +82,8 @@ class AutorizacaoTest {
 		when(usuarioService.alterarAtivo(any(), any(Boolean.class), any()))
 				.thenReturn(usuario(1L, Perfil.PESQUISADOR));
 		when(usuarioService.listarPerfis()).thenReturn(List.of(Perfil.values()));
-		when(estudoService.listar(any(), any(), any())).thenReturn(Page.empty());
+when(estudoService.listar(any(), any(), any(), any()))
+        .thenReturn(Page.empty());
 		when(estudoService.buscar(any())).thenReturn(estudo(1L, Perfil.PESQUISADOR));
 		when(estudoService.alterarEstado(any(), any(EstudoEstadoRequest.class)))
 				.thenReturn(estudo(1L, Perfil.PESQUISADOR));

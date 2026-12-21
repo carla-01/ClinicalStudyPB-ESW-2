@@ -1,5 +1,7 @@
 package clinicalstudypb.estudo;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,6 +60,7 @@ class RelatorioIntegrationTest {
 		participante = salvarUsuario("part.r." + sufixo, Perfil.PARTICIPANTE);
 		estudoId = estudos.save(new Estudo("Estudo do relatorio", "Objetivo do teste do relatorio", pesquisadora,
 				LocalDate.now(), null, 10)).getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 	}
 
 	// Apaga só o que o teste criou: o banco é compartilhado com os outros testes de integração

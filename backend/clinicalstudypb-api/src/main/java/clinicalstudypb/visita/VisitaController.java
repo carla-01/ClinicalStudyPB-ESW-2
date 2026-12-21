@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
 import clinicalstudypb.visita.dto.VisitaReagendamentoRequest;
 import clinicalstudypb.visita.dto.VisitaRequest;
 import clinicalstudypb.visita.dto.VisitaResponse;
@@ -32,9 +33,11 @@ import jakarta.validation.Valid;
 public class VisitaController {
 
 	private final VisitaService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public VisitaController(VisitaService servico) {
+	public VisitaController(VisitaService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@PostMapping("/candidatos/{candidatoId}/visitas")
@@ -42,12 +45,14 @@ public class VisitaController {
 	@Operation(summary = "Agenda uma visita", description = "Agenda uma visita prevista para um participante incluído.")
 	public VisitaResponse agendar(@PathVariable Long candidatoId, @Valid @RequestBody VisitaRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(token.getSubject()), candidatoId);
 		return servico.agendar(candidatoId, dados, Long.valueOf(token.getSubject()));
 	}
 
 	@GetMapping("/candidatos/{candidatoId}/visitas")
 	@Operation(summary = "Lista as visitas do participante")
-	public List<VisitaResponse> listarDoParticipante(@PathVariable Long candidatoId) {
+	public List<VisitaResponse> listarDoParticipante(@PathVariable Long candidatoId, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(jwt.getSubject()), candidatoId);
 		return servico.listarDoParticipante(candidatoId);
 	}
 
@@ -57,19 +62,22 @@ public class VisitaController {
 	public List<VisitaResponse> listarDoEstudo(@PathVariable Long id,
 			@RequestParam(required = false) StatusVisita status,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime de,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime ate) {
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime ate, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirConsulta(Long.valueOf(jwt.getSubject()), id);
 		return servico.listarDoEstudo(id, status, de, ate);
 	}
 
 	@GetMapping("/visitas/{id}")
 	@Operation(summary = "Detalha uma visita")
-	public VisitaResponse buscar(@PathVariable Long id) {
+	public VisitaResponse buscar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorVisita(Long.valueOf(jwt.getSubject()), id);
 		return servico.buscar(id);
 	}
 
 	@PutMapping("/visitas/{id}")
 	@Operation(summary = "Reagenda uma visita", description = "Muda data, hora e local de uma visita ainda agendada.")
-	public VisitaResponse reagendar(@PathVariable Long id, @Valid @RequestBody VisitaReagendamentoRequest dados) {
+	public VisitaResponse reagendar(@PathVariable Long id, @Valid @RequestBody VisitaReagendamentoRequest dados, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorVisita(Long.valueOf(jwt.getSubject()), id);
 		return servico.reagendar(id, dados);
 	}
 
@@ -78,6 +86,7 @@ public class VisitaController {
 			description = "REALIZADA, AUSENTE ou CANCELADA. O cancelamento exige o motivo em observacao.")
 	public VisitaResponse registrarStatus(@PathVariable Long id, @Valid @RequestBody VisitaStatusRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorVisita(Long.valueOf(token.getSubject()), id);
 		return servico.registrarStatus(id, dados, Long.valueOf(token.getSubject()));
 	}
 

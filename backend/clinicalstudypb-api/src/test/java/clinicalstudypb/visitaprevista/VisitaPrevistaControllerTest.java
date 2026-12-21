@@ -1,10 +1,31 @@
 package clinicalstudypb.visitaprevista;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,33 +34,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.FilterType;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.web.servlet.MockMvc;
-
 import clinicalstudypb.auth.JwtConfig;
 import clinicalstudypb.auth.TokensRevogados;
 import clinicalstudypb.config.SecurityConfig;
 import clinicalstudypb.estudo.Estudo;
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
 import clinicalstudypb.visitaprevista.dto.VisitaPrevistaRequest;
 
 @WebMvcTest(VisitaPrevistaController.class)
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, VisitaPrevistaControllerTest.RespostasDeSeguranca.class })
-@WithMockUser(roles = "PESQUISADOR")
 class VisitaPrevistaControllerTest {
+
+    private static RequestPostProcessor jwtDoPerfil(String perfil) {
+        return jwt()
+                .jwt(token -> token.subject("2"))
+                .authorities(
+                        new SimpleGrantedAuthority("ROLE_" + perfil)
+                );
+    }
+
+
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;
@@ -63,11 +77,14 @@ class VisitaPrevistaControllerTest {
 			 "descricao":"Avaliação inicial","atividades":[{"ordem":1,"descricao":"Coleta de sangue"}]}
 			""";
 
+@MockitoBean
+private AutorizacaoEstudoService autorizacao;
+
 	@Test
 	void listarRetornaVisitasComAtividades() throws Exception {
 		when(servico.listar(1L)).thenReturn(List.of(visita(2L)));
 
-		mvc.perform(get("/estudos/1/visitas-previstas"))
+		mvc.perform(get("/estudos/1/visitas-previstas").with(jwtDoPerfil("PESQUISADOR")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].nome").value("Visita de triagem"))
 				.andExpect(jsonPath("$[0].atividades[0].descricao").value("Coleta de sangue"));
@@ -77,7 +94,7 @@ class VisitaPrevistaControllerTest {
 	void criarRetorna201() throws Exception {
 		when(servico.criar(eq(1L), any(VisitaPrevistaRequest.class))).thenReturn(visita(2L));
 
-		mvc.perform(post("/estudos/1/visitas-previstas").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(post("/estudos/1/visitas-previstas").with(jwtDoPerfil("PESQUISADOR")).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isCreated())
 				.andExpect(header().string("Location", "/api/estudos/1/visitas-previstas/2"))
 				.andExpect(jsonPath("$.id").value(2));
@@ -87,20 +104,20 @@ class VisitaPrevistaControllerTest {
 	void atualizarRetorna200() throws Exception {
 		when(servico.atualizar(eq(1L), eq(2L), any(VisitaPrevistaRequest.class))).thenReturn(visita(2L));
 
-		mvc.perform(put("/estudos/1/visitas-previstas/2").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(put("/estudos/1/visitas-previstas/2").with(jwtDoPerfil("PESQUISADOR")).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(2));
 	}
 
 	@Test
 	void excluirRetorna204() throws Exception {
-		mvc.perform(delete("/estudos/1/visitas-previstas/2"))
+		mvc.perform(delete("/estudos/1/visitas-previstas/2").with(jwtDoPerfil("PESQUISADOR")))
 				.andExpect(status().isNoContent());
 	}
 
 	@Test
 	void dadosInvalidosRetornam400SemChamarServico() throws Exception {
-		mvc.perform(post("/estudos/1/visitas-previstas").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/estudos/1/visitas-previstas").with(jwtDoPerfil("PESQUISADOR")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"ordem":0,"nome":"","diaPrevisto":-1,"atividades":[{"ordem":0,"descricao":""}]}
 				"""))
 				.andExpect(status().isBadRequest())
@@ -110,7 +127,7 @@ class VisitaPrevistaControllerTest {
 
 	@Test
 	void ordemNegativaRetorna400SemChamarServico() throws Exception {
-		mvc.perform(post("/estudos/1/visitas-previstas").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/estudos/1/visitas-previstas").with(jwtDoPerfil("PESQUISADOR")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"ordem":-1,"nome":"Visita de triagem","diaPrevisto":0,"atividades":[]}
 				"""))
 				.andExpect(status().isBadRequest())
@@ -120,7 +137,7 @@ class VisitaPrevistaControllerTest {
 
 	@Test
 	void ordemNulaRetorna400SemChamarServico() throws Exception {
-		mvc.perform(post("/estudos/1/visitas-previstas").contentType(MediaType.APPLICATION_JSON).content("""
+		mvc.perform(post("/estudos/1/visitas-previstas").with(jwtDoPerfil("PESQUISADOR")).contentType(MediaType.APPLICATION_JSON).content("""
 				{"ordem":null,"nome":"Visita de triagem","diaPrevisto":0,"atividades":[]}
 				"""))
 				.andExpect(status().isBadRequest())
@@ -130,38 +147,34 @@ class VisitaPrevistaControllerTest {
 
 	// RF12: o coordenador agenda a partir das visitas previstas, por isso consulta a lista; o administrador também.
 	@Test
-	@WithMockUser(roles = "COORDENADOR")
 	void coordenadorConsultaAsVisitasPrevistas() throws Exception {
 		when(servico.listar(1L)).thenReturn(List.of(visita(2L)));
 
-		mvc.perform(get("/estudos/1/visitas-previstas")).andExpect(status().isOk())
+		mvc.perform(get("/estudos/1/visitas-previstas").with(jwtDoPerfil("COORDENADOR"))).andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].nome").value("Visita de triagem"));
 	}
 
 	@Test
-	@WithMockUser(roles = "ADMINISTRADOR")
 	void administradorConsultaAsVisitasPrevistas() throws Exception {
 		when(servico.listar(1L)).thenReturn(List.of());
 
-		mvc.perform(get("/estudos/1/visitas-previstas")).andExpect(status().isOk());
+		mvc.perform(get("/estudos/1/visitas-previstas").with(jwtDoPerfil("ADMINISTRADOR"))).andExpect(status().isOk());
 	}
 
 	// Só a consulta foi liberada: cadastrar, editar e excluir continuam só com o pesquisador
 	@Test
-	@WithMockUser(roles = "COORDENADOR")
 	void coordenadorNaoCadastraEditaNemExclui() throws Exception {
-		mvc.perform(post("/estudos/1/visitas-previstas").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(post("/estudos/1/visitas-previstas").with(jwtDoPerfil("COORDENADOR")).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isForbidden());
-		mvc.perform(put("/estudos/1/visitas-previstas/2").contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
+		mvc.perform(put("/estudos/1/visitas-previstas/2").with(jwtDoPerfil("COORDENADOR")).contentType(MediaType.APPLICATION_JSON).content(CORPO_VALIDO))
 				.andExpect(status().isForbidden());
-		mvc.perform(delete("/estudos/1/visitas-previstas/2")).andExpect(status().isForbidden());
+		mvc.perform(delete("/estudos/1/visitas-previstas/2").with(jwtDoPerfil("COORDENADOR"))).andExpect(status().isForbidden());
 		verifyNoInteractions(servico);
 	}
 
 	@Test
-	@WithMockUser(roles = "PARTICIPANTE")
 	void participanteNaoConsulta() throws Exception {
-		mvc.perform(get("/estudos/1/visitas-previstas")).andExpect(status().isForbidden());
+		mvc.perform(get("/estudos/1/visitas-previstas").with(jwtDoPerfil("PARTICIPANTE"))).andExpect(status().isForbidden());
 		verifyNoInteractions(servico);
 	}
 

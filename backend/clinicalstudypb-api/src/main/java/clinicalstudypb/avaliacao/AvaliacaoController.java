@@ -1,5 +1,7 @@
 package clinicalstudypb.avaliacao;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,14 +24,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class AvaliacaoController {
 
 	private final AvaliacaoService servico;
+    private final AutorizacaoEstudoService autorizacao;
 
-	public AvaliacaoController(AvaliacaoService servico) {
+	public AvaliacaoController(AvaliacaoService servico, AutorizacaoEstudoService autorizacao) {
 		this.servico = servico;
+        this.autorizacao = autorizacao;
 	}
 
 	@GetMapping
 	@Operation(summary = "Consulta uma avaliação", description = "Retorna a avaliação de elegibilidade do candidato.")
-	public AvaliacaoResponse consultar(@PathVariable Long candidatoId) {
+	public AvaliacaoResponse consultar(@PathVariable Long candidatoId, @AuthenticationPrincipal Jwt jwt) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(jwt.getSubject()), candidatoId);
 		return servico.consultar(candidatoId);
 	}
 
@@ -38,6 +43,7 @@ public class AvaliacaoController {
 	@Operation(summary = "Registra uma avaliação", description = "Registra ou substitui a avaliação de elegibilidade do candidato.")
 	public AvaliacaoResponse avaliar(@PathVariable Long candidatoId, @RequestBody @Valid AvaliacaoRequest dados,
 			@AuthenticationPrincipal Jwt token) {
+        autorizacao.exigirCoordenadorCandidato(Long.valueOf(token.getSubject()), candidatoId);
 		return servico.avaliar(candidatoId, dados, Long.valueOf(token.getSubject()));
 	}
 

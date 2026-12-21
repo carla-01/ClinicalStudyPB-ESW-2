@@ -1,5 +1,7 @@
 package clinicalstudypb.solicitacao;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -75,6 +77,7 @@ class SolicitacaoFluxoIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de pedidos", "Objetivo do teste de pedidos", pesquisadora,
 				LocalDate.now(), null, 2));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		jdbc.update("update estudo set estado = 'EXECUCAO' where id = ?", estudoId);
 		Long previstaId = jdbc.queryForObject("""
 				insert into visita_prevista (estudo_id, ordem, nome, dia_previsto, janela_dias)

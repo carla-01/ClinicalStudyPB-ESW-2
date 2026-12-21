@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -32,6 +34,10 @@ import clinicalstudypb.config.erro.RespostaSemPermissao;
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, RespostaNaoAutenticado.class,
 		RespostaSemPermissao.class })
 class ConsentimentoControllerTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private AutorizacaoEstudoService autorizacao;
+
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;

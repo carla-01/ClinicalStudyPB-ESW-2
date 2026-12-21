@@ -1,5 +1,7 @@
 package clinicalstudypb.visita;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -67,6 +69,7 @@ class ResultadoIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de resultados", "Objetivo do teste de resultados", pesquisadora,
 				LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		jdbc.update("update estudo set estado = 'EXECUCAO' where id = ?", estudoId);
 		previstaId = jdbc.queryForObject("""
 				insert into visita_prevista (estudo_id, ordem, nome, dia_previsto, janela_dias)

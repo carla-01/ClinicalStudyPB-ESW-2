@@ -1,5 +1,7 @@
 package clinicalstudypb.visita;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -82,6 +84,7 @@ class AcompanhamentoErrosIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de acompanhamento", "Objetivo do teste de erros", pesquisadora,
 				LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		definirEstado("EXECUCAO");
 		// Visita prevista no D0 com 30 dias de tolerância: qualquer data de hoje ± 30 dias está na janela
 		previstaId = jdbc.queryForObject("""

@@ -1,5 +1,7 @@
 package clinicalstudypb.visita;
 
+import clinicalstudypb.membroestudo.AutorizacaoEstudoService;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -39,6 +41,10 @@ import clinicalstudypb.visita.dto.ResultadosResponse;
 @Import({ SecurityConfig.class, JwtConfig.class, TokensRevogados.class, RespostaNaoAutenticado.class,
 		RespostaSemPermissao.class })
 class ResultadoControllerTest {
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private AutorizacaoEstudoService autorizacao;
+
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private clinicalstudypb.usuario.UsuarioRepository usuariosRf31;

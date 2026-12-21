@@ -1,5 +1,7 @@
 package clinicalstudypb.candidato;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +91,7 @@ class RecrutamentoIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de recrutamento", "Objetivo do teste de integração",
 				pesquisadora, LocalDate.now(), null, LIMITE));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 		definirEstado("RECRUTAMENTO");
 		idade = criterios.save(new Criterio(estudo, TipoCriterio.INCLUSAO, "Idade entre 18 e 65 anos", 1));
 		gestante = criterios.save(new Criterio(estudo, TipoCriterio.EXCLUSAO, "Gestante", 1));

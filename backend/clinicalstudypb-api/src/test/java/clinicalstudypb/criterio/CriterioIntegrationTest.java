@@ -1,5 +1,7 @@
 package clinicalstudypb.criterio;
 
+import clinicalstudypb.membroestudo.VinculosTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -68,6 +70,7 @@ class CriterioIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo RF05", "Objetivo do teste de integração", pesquisadora,
 				LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+		VinculosTeste.vincular(jdbc, estudoId, pesquisadora, coordenador);
 	}
 
 	// Apaga só o que o teste criou: o banco é compartilhado com os outros testes de integração.

@@ -6,7 +6,9 @@ import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,7 @@ import clinicalstudypb.config.erro.ValidacaoException;
 import clinicalstudypb.estudo.dto.EstudoEstadoRequest;
 import clinicalstudypb.estudo.dto.EstudoRequest;
 import clinicalstudypb.membroestudo.MembroEstudoService;
+import clinicalstudypb.membroestudo.PapelMembroEstudo;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
@@ -53,7 +56,56 @@ public class EstudoService {
                 paginacao
         );
     }
+    // RF31: listagem restrita aos vínculos do usuário.
+    @Transactional(readOnly = true)
+    public Page<Estudo> listar(
+            EstadoEstudo estado,
+            String busca,
+            Pageable paginacao,
+            Long usuarioId) {
 
+        Usuario usuario = usuarios.findById(usuarioId)
+                .filter(Usuario::isAtivo)
+                .orElseThrow(() ->
+                        new AccessDeniedException(
+                                "Usuário sem permissão"
+                        )
+                );
+
+        Specification<Estudo> filtros =
+                EstudoFiltros.comFiltros(estado, busca);
+
+        switch (usuario.getPerfil()) {
+
+            case ADMINISTRADOR:
+                break;
+
+            case PESQUISADOR:
+                filtros = filtros.and(
+                        EstudoFiltros.comVinculoAtivo(
+                                usuarioId,
+                                PapelMembroEstudo.PESQUISADOR
+                        )
+                );
+                break;
+
+            case COORDENADOR:
+                filtros = filtros.and(
+                        EstudoFiltros.comVinculoAtivo(
+                                usuarioId,
+                                PapelMembroEstudo.COORDENADOR
+                        )
+                );
+                break;
+
+            default:
+                throw new AccessDeniedException(
+                        "Usuário sem permissão para consultar estudos"
+                );
+        }
+
+        return repositorio.findAll(filtros, paginacao);
+    }
     @Transactional(readOnly = true)
     public Estudo buscar(Long id) {
 

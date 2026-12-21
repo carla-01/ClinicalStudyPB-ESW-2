@@ -1,19 +1,11 @@
 package clinicalstudypb.visita;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,12 +18,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 
 import clinicalstudypb.auth.TokenService;
 import clinicalstudypb.estudo.Estudo;
 import clinicalstudypb.estudo.EstudoRepository;
+import clinicalstudypb.membroestudo.VinculosTeste;
 import clinicalstudypb.usuario.Perfil;
 import clinicalstudypb.usuario.Usuario;
 import clinicalstudypb.usuario.UsuarioRepository;
@@ -73,6 +73,15 @@ class VisitaIntegrationTest {
 		Estudo estudo = estudos.save(new Estudo("Estudo de visitas", "Objetivo do teste de visitas", pesquisadora,
 				LocalDate.now(), null, 10));
 		estudoId = estudo.getId();
+
+VinculosTeste.vincular(
+        jdbc,
+        estudoId,
+        pesquisadora,
+        coordenador
+);
+
+jdbc.update("update estudo set estado = 'EXECUCAO' where id = ?", estudoId);
 		jdbc.update("update estudo set estado = 'EXECUCAO' where id = ?", estudoId);
 		// Visita prevista no D0 com 2 dias de tolerância: a janela do participante incluído hoje é hoje ± 2 dias
 		previstaId = jdbc.queryForObject("""
