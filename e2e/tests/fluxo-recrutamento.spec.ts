@@ -179,6 +179,30 @@ test('fluxo completo: inclusão e acompanhamento do participante', async ({
   await evidencia(pesquisador, testInfo, '04-recrutamento-iniciado')
   await pesquisador.close()
 
+  // RF31: administrador vincula o coordenador ao novo estudo.
+  const loginCoordenador = await request.post('/api/auth/login', {
+    data: { email: COORDENADOR, senha: SENHA },
+  })
+  expect(loginCoordenador.status()).toBe(200)
+
+  const usuarioCoordenador = (await loginCoordenador.json()).usuario
+
+  const vinculo = await request.post(`/api/estudos/${estudoId}/membros`, {
+    headers: await token(request, 'admin@clinicalstudypb.test'),
+    data: {
+      usuarioId: usuarioCoordenador.id,
+      papel: 'COORDENADOR',
+    },
+  })
+  expect(vinculo.status()).toBe(201)
+
+  // RF31: confirma o acesso antes de iniciar o cadastro.
+  const acessoCoordenador = await request.get(
+    `/api/estudos/${estudoId}/candidatos`,
+    { headers: await token(request, COORDENADOR) },
+  )
+  expect(acessoCoordenador.status()).toBe(200)
+
   // ---- 5. Coordenador cadastra dois candidatos (RF08)
   const coordenador = await browser.newPage()
   await entrar(coordenador, COORDENADOR)
